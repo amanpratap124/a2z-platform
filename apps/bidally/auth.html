@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Bidally - signing in</title>
+<style>body{font:15px system-ui,Segoe UI,sans-serif;color:#333;display:grid;place-items:center;height:100vh;margin:0;background:#f6f7f2}</style></head>
+<body><p id="m">Signing in to Bidally...</p>
+<script>
+  // The sign-in pop-up comes back here; hand the answer to the Bidally window that opened it and close.
+  (function () {
+    var m = document.getElementById('m');
+    try {
+      if (window.opener && window.opener !== window) { window.opener.postMessage({ bdOauth: location.href }, location.origin); m.textContent = 'Signed in. You can close this window.'; setTimeout(function () { window.close(); }, 300); }
+      else m.textContent = 'Signed in. Return to Bidally and try again from the Apps page.';
+    } catch (e) { m.textContent = 'Could not reach the Bidally window: ' + e.message; }
+  })();
+</script></body></html>

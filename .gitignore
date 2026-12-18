@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.next/
+.turbo/
+.env
+.env.*
+!.env.example
+coverage/
+.tmp/
+apps/bidally/tests/output/
+apps/bidally/tests/.testkey.json
+apps/bidally/node_modules/

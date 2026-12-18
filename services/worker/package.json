@@ -1,0 +1,17 @@
+{
+  "name": "@a2z/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/consumers.ts" },
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@a2z/connectors": "workspace:*",
+    "@a2z/contracts": "workspace:*",
+    "@a2z/core-sdk": "workspace:*",
+    "@a2z/mod-erp": "workspace:*"
+  }
+}

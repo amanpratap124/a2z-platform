@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guava PDF sign-in</title>
+<style>body{font:15px system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;background:#f6f7f2;color:#222}p{max-width:420px;text-align:center;padding:16px}</style></head>
+<body><p id="m">Signed in. You can close this window and go back to Guava PDF.</p>
+<script>
+// The cloud service sends the person back here with a code; hand it to the Guava window that opened us.
+(function () {
+  var search = location.search || ('?' + (location.hash || '').replace(/^#/, ''));
+  try { if (window.opener) { window.opener.postMessage({ type: 'gp-oauth', search: search }, location.origin); setTimeout(function () { window.close(); }, 300); } }
+  catch (e) { document.getElementById('m').textContent = 'Could not reach the Guava window: copy this address back into Guava.'; }
+})();
+</script></body></html>

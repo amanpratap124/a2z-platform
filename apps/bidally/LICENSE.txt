@@ -1,0 +1,13 @@
+Guava PDF
+Copyright (c) 2020-2026 A2Z Millwork Design LLC. All rights reserved.
+
+This software is proprietary. It is licensed, not sold, and may be used only under the terms of
+the Guava PDF End User License Agreement that accompanies a license key issued by A2Z Millwork
+Design LLC. Copying, redistribution, reverse engineering or modification are not permitted
+except as that agreement allows or applicable law requires.
+
+[A2Z: replace this paragraph with the End User License Agreement your counsel provides before
+selling or distributing Guava PDF outside A2Z Millwork Design LLC.]
+
+Third-party components included in Guava PDF are licensed under their own permissive terms,
+listed with their full license texts in THIRD-PARTY-NOTICES.txt.

@@ -1,0 +1,59 @@
+{
+  "name": "bidally",
+  "productName": "Bidally",
+  "version": "1.0.0",
+  "description": "Bidally by A2Z Millwork: bid management, takeoff, estimating, documents, proposals and vendor compliance on the Guava PDF engine",
+  "license": "UNLICENSED",
+  "main": "electron/main.js",
+  "author": "A2Z Millwork Design LLC",
+  "scripts": {
+    "start": "electron .",
+    "serve": "npx http-server -c-1 -p 8790 .",
+    "fixtures": "python3 tests/make_fixtures.py",
+    "test": "node tests/e2e.cjs",
+    "dist": "electron-builder --win portable nsis",
+    "dist:mac": "electron-builder --mac zip dmg --arm64 --x64"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.a2zmillwork.bidally",
+    "productName": "Bidally",
+    "files": [
+      "index.html",
+      "print.html",
+      "css/**",
+      "js/**",
+      "electron/**",
+      "engine/**",
+      "docs/**",
+      "README.md",
+      "LICENSE.txt"
+    ],
+    "win": {
+      "icon": "electron/bidally.ico",
+      "target": [
+        "portable",
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "icon": "electron/bidally.icns",
+      "category": "public.app-category.business",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "darkModeSupport": false,
+      "minimumSystemVersion": "11.0"
+    },
+    "copyright": "Copyright (c) 2020-2026 A2Z Millwork Design LLC"
+  }
+}

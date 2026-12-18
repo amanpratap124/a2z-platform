@@ -1,0 +1,8 @@
+packages:
+  - "packages/*"
+  - "modules/*"
+  - "services/*"
+  - "apps/*"
+  # Bidally is a self-contained Electron app with its own npm install and tests
+  # (cd apps/bidally && npm install). It talks to the suite only over the public API.
+  - "!apps/bidally"

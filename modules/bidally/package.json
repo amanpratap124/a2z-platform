@@ -1,0 +1,12 @@
+{
+  "name": "@a2z/mod-bidally",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": {
+    "@a2z/contracts": "workspace:*",
+    "@a2z/core-sdk": "workspace:*"
+  }
+}

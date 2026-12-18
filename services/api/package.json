@@ -1,0 +1,17 @@
+{
+  "name": "@a2z/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/server.ts" },
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@a2z/contracts": "workspace:*",
+    "@a2z/core-sdk": "workspace:*",
+    "@a2z/mod-bidally": "workspace:*",
+    "@a2z/mod-erp": "workspace:*"
+  }
+}

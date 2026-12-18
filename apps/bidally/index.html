@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bidally</title>
+<meta name="theme-color" content="#131c06">
+<link rel="icon" href="electron/favicon.png">
+<link rel="stylesheet" href="css/bidally.css">
+<link rel="stylesheet" href="css/proposal.css">
+</head>
+<body>
+<div id="app"><div class="loading"><div class="spinner"></div><span>Starting Bidally...</span></div></div>
+<!-- the Guava licence check, shared with Guava PDF (same signed keys) -->
+<script src="engine/js/core.js"></script>
+<script src="engine/js/i18n.js"></script>
+<script src="engine/js/license_config.js"></script>
+<script src="engine/js/license.js"></script>
+<!-- Bidally -->
+<script src="js/bd_core.js"></script>
+<script src="js/bd_db.js"></script>
+<script src="js/bd_ui.js"></script>
+<script src="js/bd_data.js"></script>
+<script src="js/bd_calc.js"></script>
+<script src="js/bd_engine.js"></script>
+<script src="js/bd_ai.js"></script>
+<script src="js/bd_apps.js"></script>
+<script src="js/bd_app.js"></script>
+<script src="js/views/v_home.js"></script>
+<script src="js/views/v_bids.js"></script>
+<script src="js/views/v_docs.js"></script>
+<script src="js/views/v_takeoff.js"></script>
+<script src="js/views/v_estimate.js"></script>
+<script src="js/views/v_packages.js"></script>
+<script src="js/views/v_vendors.js"></script>
+<script src="js/views/v_proposal.js"></script>
+<script src="js/views/v_library.js"></script>
+<script src="js/views/v_settings.js"></script>
+<script src="js/views/v_apps.js"></script>
+<script>BD.app.start();</script>
+</body>
+</html>
