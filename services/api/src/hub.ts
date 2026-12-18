@@ -33,6 +33,8 @@ import { HttpError, readBytes, readJson, send, sendBytes } from "./http.js";
  * security as themselves, API keys as the worker role scoped to the key's company.
  */
 export interface HubOptions {
+  /** Public sign-in settings sent to the web app (the anon key is meant to be public). */
+  publicConfig?: { supabaseUrl?: string; supabaseAnonKey?: string };
   store: BlobStore;
   jwt: JwtVerifier;
   /** Lets /v1/dev/login hand out tokens for existing members. Never on in production. */
@@ -115,6 +117,11 @@ export async function hubRoutes(db: Db, o: HubOptions, req: IncomingMessage, res
     const { rows } = await db.query("select 1 from core.memberships where user_id = $1 limit 1", [b.user_id]);
     if (!rows[0]) throw new HttpError(403, "forbidden", "That user is not a member of any company");
     send(res, 200, { access_token: signDevToken(b.user_id, b.email, o.devLogin.secret) });
+    return true;
+  }
+
+  if (M === "GET" && path === "/v1/config") {
+    send(res, 200, { supabase_url: o.publicConfig?.supabaseUrl ?? null, supabase_anon_key: o.publicConfig?.supabaseAnonKey ?? null, dev_login: Boolean(o.devLogin) });
     return true;
   }
 

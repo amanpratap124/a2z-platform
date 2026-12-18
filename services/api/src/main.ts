@@ -9,6 +9,7 @@ const server = createApiServer(db, {
   store: blobStoreFromEnv(),
   jwt: JwtVerifier.fromEnv(),
   devLogin: devSecret ? { secret: devSecret } : undefined,
+  publicConfig: { supabaseUrl: process.env.SUPABASE_URL, supabaseAnonKey: process.env.SUPABASE_ANON_KEY },
   webRoot: process.env.WEB_ROOT ?? fileURLToPath(new URL("../../../apps/web", import.meta.url)),
 });
 server.listen(port, () => console.log(`A2Z API listening on http://localhost:${port}`));
