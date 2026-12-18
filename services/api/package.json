@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/server.ts" },
+  "exports": {
+    ".": "./src/server.ts"
+  },
   "scripts": {
     "start": "tsx src/main.ts",
     "typecheck": "tsc -p tsconfig.json"
@@ -12,6 +14,8 @@
     "@a2z/contracts": "workspace:*",
     "@a2z/core-sdk": "workspace:*",
     "@a2z/mod-bidally": "workspace:*",
-    "@a2z/mod-erp": "workspace:*"
+    "@a2z/mod-erp": "workspace:*",
+    "@a2z/worker": "workspace:*",
+    "zod": "^3.24.1"
   }
 }

@@ -5,3 +5,5 @@ export * from "./platform.js";
 export * from "./apikeys.js";
 export * from "./titleblock.js";
 export * from "./documents.js";
+export * from "./storage.js";
+export * from "./userauth.js";

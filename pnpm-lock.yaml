@@ -128,6 +128,12 @@ importers:
       '@a2z/mod-erp':
         specifier: workspace:*
         version: link:../../modules/erp
+      '@a2z/worker':
+        specifier: workspace:*
+        version: link:../worker
+      zod:
+        specifier: ^3.24.1
+        version: 3.25.76
 
   services/worker:
     dependencies:

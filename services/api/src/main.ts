@@ -1,9 +1,16 @@
-import { createPool } from "@a2z/core-sdk";
+import { fileURLToPath } from "node:url";
+import { blobStoreFromEnv, createPool, JwtVerifier } from "@a2z/core-sdk";
 import { createApiServer } from "./server.js";
 
 const db = createPool();
 const port = Number(process.env.PORT ?? 8787);
-const server = createApiServer(db);
+const devSecret = process.env.A2Z_DEV_LOGIN === "1" && process.env.NODE_ENV !== "production" ? process.env.SUPABASE_JWT_SECRET : undefined;
+const server = createApiServer(db, {
+  store: blobStoreFromEnv(),
+  jwt: JwtVerifier.fromEnv(),
+  devLogin: devSecret ? { secret: devSecret } : undefined,
+  webRoot: process.env.WEB_ROOT ?? fileURLToPath(new URL("../../../apps/web", import.meta.url)),
+});
 server.listen(port, () => console.log(`A2Z API listening on http://localhost:${port}`));
 
 const stop = () => server.close(() => db.end().then(() => process.exit(0)));
