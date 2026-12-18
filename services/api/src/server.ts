@@ -3,52 +3,13 @@ import { WonBidRequest, type WonBidResponse } from "@a2z/contracts";
 import { asWorker, isEnabled, verifyApiKey, withTx, type ApiKeyAuth, type Db } from "@a2z/core-sdk";
 import { estimateIdForBid, receiveWonBid } from "@a2z/mod-bidally";
 import { findJobByEstimate } from "@a2z/mod-erp";
+import { HttpError, readJson, send } from "./http.js";
+import { hubRoutes, type HubOptions } from "./hub.js";
 
 /**
  * The suite's public API (blueprint section 7). Desktop apps and partners call it with an API key;
  * the key decides the company, so a caller can never name another company's data.
  */
-const MAX_BODY_BYTES = 1_000_000;
-
-class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-function send(res: ServerResponse, status: number, body: unknown): void {
-  const json = JSON.stringify(body);
-  res.writeHead(status, {
-    "content-type": "application/json; charset=utf-8",
-    "content-length": Buffer.byteLength(json),
-    "cache-control": "no-store",
-    // Keys are sent in a header (never cookies), so any origin may call; this lets Bidally in a browser connect.
-    "access-control-allow-origin": "*",
-    "access-control-allow-headers": "authorization, content-type",
-    "access-control-allow-methods": "GET, POST, OPTIONS",
-  });
-  res.end(json);
-}
-
-async function readJson(req: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req) {
-    size += (chunk as Buffer).length;
-    if (size > MAX_BODY_BYTES) throw new HttpError(413, "too_large", "Request body is larger than 1 MB");
-    chunks.push(chunk as Buffer);
-  }
-  try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
-  } catch {
-    throw new HttpError(400, "bad_json", "Request body is not valid JSON");
-  }
-}
-
 async function authenticate(db: Db, req: IncomingMessage, scope?: string): Promise<ApiKeyAuth> {
   const header = req.headers.authorization ?? "";
   const auth = await verifyApiKey(db, header.startsWith("Bearer ") ? header.slice(7).trim() : undefined);
@@ -71,15 +32,15 @@ async function wonBidStatus(db: Db, auth: ApiKeyAuth, bidId: string): Promise<Pi
   );
 }
 
-async function route(db: Db, req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function route(db: Db, hub: HubOptions | undefined, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? "/", "http://localhost");
   const path = url.pathname.replace(/\/+$/, "") || "/";
   if (req.method === "OPTIONS") {
     // CORS preflight: headers only, no body.
     res.writeHead(204, {
       "access-control-allow-origin": "*",
-      "access-control-allow-headers": "authorization, content-type",
-      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-allow-headers": "authorization, content-type, x-file-name",
+      "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
       "access-control-max-age": "600",
     });
     res.end();
@@ -132,16 +93,20 @@ async function route(db: Db, req: IncomingMessage, res: ServerResponse): Promise
     return send(res, 200, status);
   }
 
+  if (hub && (await hubRoutes(db, hub, req, res, path, url))) return;
+
   throw new HttpError(404, "not_found", "No such endpoint");
 }
 
-export function createApiServer(db: Db): Server {
+export function createApiServer(db: Db, hub?: HubOptions): Server {
   return createServer((req, res) => {
-    route(db, req, res).catch((err) => {
+    route(db, hub, req, res).catch((err) => {
       if (err instanceof HttpError) return send(res, err.status, { error: { code: err.code, message: err.message } });
+      // Row-level security refused the write: the caller may read but not change this.
+      if ((err as { code?: string })?.code === "42501") return send(res, 403, { error: { code: "forbidden", message: "You can view this but not change it" } });
       console.error("api error", err);
       // Business-rule errors carry a safe message; anything else stays generic.
-      const safe = err instanceof Error && err.name === "EstimateRuleError";
+      const safe = err instanceof Error && (err.name === "EstimateRuleError" || err.name === "DocumentRuleError");
       send(res, safe ? 422 : 500, { error: { code: safe ? "rule" : "internal", message: safe ? err.message : "Something went wrong on the server" } });
     });
   });

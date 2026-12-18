@@ -10,3 +10,4 @@ coverage/
 apps/bidally/tests/output/
 apps/bidally/tests/.testkey.json
 apps/bidally/node_modules/
+.data/

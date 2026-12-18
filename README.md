@@ -23,6 +23,8 @@ It follows the **Engineering blueprint** (Architecture doc, second tab) and Phas
 | First real flow | Bidally estimate awarded → ERP job with budget lines → QuickBooks + Dropbox, no retyping | `modules/bidally`, `modules/erp` |
 | Public API | `GET /v1/ping`, `POST /v1/bidally/won-bids`, `GET /v1/bidally/won-bids/:bidId`; API keys per company (only a hash stored), scopes, 1 MB body cap | `services/api`, `core.api_keys` |
 | Bidally app | The Bidally desktop/browser app (bids, takeoff, estimate, proposal) lives in `apps/bidally`. Its **A2Z ERP** app sends a won bid to the API; the ERP opens the job | `apps/bidally/js/bd_apps.js`, `modules/bidally/src/application/won_bids.ts` |
+| Document Hub | One copy of every file; one sheet register per project; pages read from title blocks; addenda become revisions with markups carried forward and flagged; stages issued → AFM → FV → released with a release gate; project codes | `…_document_hub.sql`, `packages/core-sdk/src/documents.ts`, `services/worker/src/ingest.ts`, ADR 0004 |
+| Web app | Sign-in, projects with codes, Documents tab (upload, sheet register, viewer with layers, cloud / note / measure, stages, revisions) | `apps/web`, served by `services/api` at `/` |
 | Boundary check | Fails CI if a module imports another module or touches its schema | `scripts/check-boundaries.mjs` |
 
 **Tests:** 38 passing in the suite, plus a real browser run of Bidally against the API, database and worker (`pnpm e2e:bidally`, 6 checks) and Bidally's own 53 tests — company isolation, the full award → job → QuickBooks → Dropbox flow,
@@ -64,12 +66,31 @@ Against a real database:
 cp .env.example .env    # set DATABASE_URL (service connection), NANGO_SECRET_KEY, ...
 pnpm db:migrate         # on Supabase you can use `supabase db push` instead
 pnpm worker             # long-running; run more copies for throughput
-pnpm api                # public API on PORT (default 8787)
+pnpm api                # public API and the web app on PORT (default 8787)
 node scripts/create-api-key.mjs --company <company id>   # prints the key once; paste it into Bidally > Apps > A2Z ERP
 ```
 
 `supabase/tests/00_supabase_shim.sql` only fakes Supabase's roles and `auth.uid()` for plain
 Postgres. Never apply it to a real Supabase project (`SUPABASE_SHIM` is off by default).
+
+### The web app on your computer
+
+```bash
+pnpm db:migrate
+psql "$DATABASE_URL" -c "insert into core.companies (id, name, project_code_prefix) values ('01900000-0000-7000-8000-000000000001', 'A2Z Millwork', 'A2Z');
+  insert into core.memberships (company_id, user_id, role) values ('01900000-0000-7000-8000-000000000001', '01900000-0000-7000-8000-0000000000aa', 'owner');"
+A2Z_DEV_LOGIN=1 SUPABASE_JWT_SECRET=any-long-local-secret pnpm api
+```
+
+Open http://localhost:8787 and sign in with the user id `01900000-0000-7000-8000-0000000000aa`.
+Development sign-in only works when `A2Z_DEV_LOGIN=1` and `NODE_ENV` is not `production`. With
+`SUPABASE_URL` and `SUPABASE_ANON_KEY` set, the app shows the real email and password sign-in instead.
+
+**Guava PDF on the same sheets:** set `GUAVA_WEB_ROOT` to a checkout of the `guava-pdf` repo (branch
+`a2z-document-hub` or later). The API then serves it at `/guava/` and the sheet viewer shows
+**Open in Guava PDF**. Guava opens the stored PDF with every sheet's markups, and Ctrl+S saves only
+what was added, changed or deleted there back to the hub. A person signed in to the platform is let
+into Guava without a separate license key.
 
 ## Before production — to check or fill in
 
