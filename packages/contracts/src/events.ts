@@ -92,7 +92,60 @@ export const InstallProgressed = defineEvent({
   schema: z.object({ job_id: Uuid, percent_complete: z.number().min(0).max(100) }),
 });
 
-export const EVENTS = [EstimateAwarded, JobCreated, DocumentIngested, SubmittalApproved, InstallProgressed] as const;
+export const ProjectCreated = defineEvent({
+  type: "core.project.created",
+  version: 1,
+  owner: "core",
+  description: "A project was opened in the Document Hub (from a bid invitation or by hand) and given its project code.",
+  schema: z.object({
+    project_id: Uuid,
+    code: z.string(),
+    name: z.string(),
+    source: z.enum(["manual", "email", "procore", "buildingconnected", "other"]),
+  }),
+});
+
+export const SheetsRevised = defineEvent({
+  type: "core.sheets.revised",
+  version: 1,
+  owner: "core",
+  description:
+    "New pages landed in a project's sheet register. Sheets already in the register got a new current revision; " +
+    "markups were carried forward and flagged 'check'. Products refresh their view of those sheets.",
+  schema: z.object({
+    project_id: Uuid,
+    file_id: Uuid,
+    file_version: z.number().int(),
+    added: z.array(z.object({ sheet_id: Uuid, number: z.string() })),
+    revised: z.array(z.object({ sheet_id: Uuid, number: z.string(), from_revision_id: Uuid, to_revision_id: Uuid, markups_carried: z.number().int() })),
+  }),
+});
+
+export const SheetStageChanged = defineEvent({
+  type: "core.sheet.stage_changed",
+  version: 1,
+  owner: "core",
+  description: "A sheet revision moved along issued -> afm -> fv -> released. 'released' is what the shop may build from.",
+  schema: z.object({
+    project_id: Uuid,
+    sheet_id: Uuid,
+    revision_id: Uuid,
+    number: z.string(),
+    from: z.enum(["issued", "afm", "fv", "released"]),
+    to: z.enum(["issued", "afm", "fv", "released"]),
+  }),
+});
+
+export const EVENTS = [
+  EstimateAwarded,
+  JobCreated,
+  DocumentIngested,
+  SubmittalApproved,
+  InstallProgressed,
+  ProjectCreated,
+  SheetsRevised,
+  SheetStageChanged,
+] as const;
 
 export type EventType = (typeof EVENTS)[number]["type"];
 export type PayloadOf<T extends EventType> = z.infer<Extract<(typeof EVENTS)[number], { type: T }>["schema"]>;

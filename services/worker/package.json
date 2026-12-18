@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/consumers.ts" },
+  "exports": {
+    ".": "./src/consumers.ts",
+    "./ingest": "./src/ingest.ts"
+  },
   "scripts": {
     "start": "tsx src/main.ts",
     "typecheck": "tsc -p tsconfig.json"
@@ -12,6 +15,7 @@
     "@a2z/connectors": "workspace:*",
     "@a2z/contracts": "workspace:*",
     "@a2z/core-sdk": "workspace:*",
-    "@a2z/mod-erp": "workspace:*"
+    "@a2z/mod-erp": "workspace:*",
+    "pdfjs-dist": "6.5.438"
   }
 }
