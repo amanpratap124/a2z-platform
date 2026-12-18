@@ -1,5 +1,5 @@
 /* A2Z Platform - sheet viewer: the one stored PDF page, with every product's markups as layers. */
-import { api } from "./api.js";
+import { api, openInGuava, publicConfig } from "./api.js";
 import { h, stageLabel, toast } from "./app.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -55,7 +55,14 @@ export async function openViewer(sheet, project, onClose) {
   const toolBtns = Object.fromEntries([["select", "Select"], ["cloud", "Cloud"], ["note", "Note"], ["length", "Measure"]].map(([k, label]) =>
     [k, h("button", { class: `tool ${k === tool ? "on" : ""}`, "aria-pressed": String(k === tool), onclick: () => setTool(k) }, label)]));
 
-  const close = () => { dlg.close(); dlg.remove(); onClose?.(); };
+  // Opens the whole PDF in Guava PDF at this page; its saves land on these same sheets, so the
+  // markups here are read again whenever this window gets the focus back.
+  const guavaBtn = h("button", { class: "ghost", hidden: true, title: "Open the PDF in Guava PDF. Saving there saves to these sheets.",
+    onclick: () => { if (!openInGuava(revision.file_id, revision.file_version, revision.page)) toast("Your browser blocked the new window. Allow pop-ups for this site.", "err"); } }, "Open in Guava PDF");
+  publicConfig().then((c) => { guavaBtn.hidden = !c.guava; });
+  const onFocus = () => { if (dlg.open) loadMarkups().catch(() => {}); };
+  window.addEventListener("focus", onFocus);
+  const close = () => { window.removeEventListener("focus", onFocus); dlg.close(); dlg.remove(); onClose?.(); };
   const dlg = h("dialog", { class: "viewer", "aria-label": `Sheet ${sheet.number}` },
     h("header", { class: "vhead" },
       h("div", {}, h("b", { class: "mono" }, sheet.number), " ", h("span", {}, sheet.title)),
@@ -63,7 +70,8 @@ export async function openViewer(sheet, project, onClose) {
         h("span", { class: "sep" }),
         h("button", { class: "ghost", "aria-label": "Zoom out", onclick: () => setZoom(zoom / 1.25) }, "−"),
         h("button", { class: "ghost", "aria-label": "Zoom in", onclick: () => setZoom(zoom * 1.25) }, "+"),
-        h("button", { class: "ghost", onclick: () => setZoom(1) }, "Fit")),
+        h("button", { class: "ghost", onclick: () => setZoom(1) }, "Fit"),
+        guavaBtn),
       h("button", { class: "ghost", onclick: close }, "Close")),
     h("div", { class: "vbody" }, scroller, h("aside", { class: "side" }, stageBox, selBox, h("h3", {}, "Layers"), layersBox, h("h3", {}, "Revisions"), histBox)));
   dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(); });

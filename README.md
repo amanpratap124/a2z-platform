@@ -86,6 +86,12 @@ Open http://localhost:8787 and sign in with the user id `01900000-0000-7000-8000
 Development sign-in only works when `A2Z_DEV_LOGIN=1` and `NODE_ENV` is not `production`. With
 `SUPABASE_URL` and `SUPABASE_ANON_KEY` set, the app shows the real email and password sign-in instead.
 
+**Guava PDF on the same sheets:** set `GUAVA_WEB_ROOT` to a checkout of the `guava-pdf` repo (branch
+`a2z-document-hub` or later). The API then serves it at `/guava/` and the sheet viewer shows
+**Open in Guava PDF**. Guava opens the stored PDF with every sheet's markups, and Ctrl+S saves only
+what was added, changed or deleted there back to the hub. A person signed in to the platform is let
+into Guava without a separate license key.
+
 ## Before production — to check or fill in
 
 - **AI prices:** `AiGateway` has no built-in prices; set `pricing` from the current Anthropic price list.

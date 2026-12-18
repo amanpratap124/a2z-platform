@@ -41,6 +41,8 @@ export interface HubOptions {
   devLogin?: { secret: string };
   /** Folder of the web app, served at / (apps/web). */
   webRoot?: string;
+  /** Folder of Guava PDF's web build, served at /guava/ so it can open hub sheets on this address. */
+  guavaRoot?: string;
   maxUploadBytes?: number;
 }
 
@@ -121,10 +123,11 @@ export async function hubRoutes(db: Db, o: HubOptions, req: IncomingMessage, res
   }
 
   if (M === "GET" && path === "/v1/config") {
-    send(res, 200, { supabase_url: o.publicConfig?.supabaseUrl ?? null, supabase_anon_key: o.publicConfig?.supabaseAnonKey ?? null, dev_login: Boolean(o.devLogin) });
+    send(res, 200, { supabase_url: o.publicConfig?.supabaseUrl ?? null, supabase_anon_key: o.publicConfig?.supabaseAnonKey ?? null, dev_login: Boolean(o.devLogin), guava: Boolean(o.guavaRoot) });
     return true;
   }
 
+  if (path === "/guava" || path.startsWith("/guava/")) return serveGuava(o, req, res, path);
   if (!path.startsWith("/v1/")) return serveWeb(o, req, res, path);
 
   if (M === "GET" && path === "/v1/me") {
@@ -240,6 +243,31 @@ export async function hubRoutes(db: Db, o: HubOptions, req: IncomingMessage, res
     return true;
   }
 
+  // The sheets one stored PDF holds, page by page: how Guava PDF finds where each page's markups live.
+  if ((m = /^\/v1\/files\/([^/]+)\/versions\/(\d+)\/pages$/.exec(path)) && M === "GET") {
+    const c = await caller(db, o, req);
+    const fid = id(m[1], "file");
+    const v = Number(m[2]);
+    const out = await run(db, c, "documents:read", async (tx) => {
+      const f = (await tx.query<{ name: string; project_id: string; code: string | null; project: string }>(
+        `select f.name, f.project_id, p.code, p.name as project from core.file_versions v join core.files f on f.id = v.file_id
+           left join core.projects p on p.id = f.project_id where v.file_id = $1 and v.version = $2`,
+        [fid, v],
+      )).rows[0];
+      if (!f) return null;
+      const pages = (await tx.query(
+        `select r.page, r.id as revision_id, r.status, r.stage, r.rev, s.id as sheet_id, s.number, s.title
+           from core.sheet_revisions r join core.sheets s on s.id = r.sheet_id
+          where r.file_id = $1 and r.file_version = $2 order by r.page`,
+        [fid, v],
+      )).rows;
+      return { file: { id: fid, version: v, name: f.name }, project: { id: f.project_id, code: f.code, name: f.project }, pages };
+    });
+    if (!out) throw new HttpError(404, "not_found", "No such file version");
+    send(res, 200, out);
+    return true;
+  }
+
   if ((m = /^\/v1\/sheets\/([^/]+)\/history$/.exec(path)) && M === "GET") {
     const c = await caller(db, o, req);
     const sid = id(m[1], "sheet");
@@ -313,26 +341,47 @@ export async function hubRoutes(db: Db, o: HubOptions, req: IncomingMessage, res
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json",
+  ".wasm": "application/wasm", ".ttf": "font/ttf", ".otf": "font/otf", ".woff": "font/woff", ".ico": "image/x-icon", ".pfb": "application/octet-stream",
 };
 
+const WEB_CSP = "default-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co";
+// Guava PDF runs its PDF engine as WebAssembly and draws pages in workers made from blobs.
+const GUAVA_CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob:; font-src 'self' data: blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; frame-ancestors 'self'";
+
 async function serveWeb(o: HubOptions, req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
-  if (!o.webRoot || (req.method !== "GET" && req.method !== "HEAD")) return false;
-  const root = resolve(o.webRoot);
-  const want = path === "/" ? "/index.html" : path;
-  const file = resolve(join(root, decodeURIComponent(want)));
+  if (!o.webRoot) return false;
+  return serveFolder(req, res, o.webRoot, path === "/" ? "/index.html" : path, WEB_CSP, true);
+}
+
+async function serveGuava(o: HubOptions, req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
+  if (!o.guavaRoot) return false;
+  const rest = path.slice("/guava".length);
+  return serveFolder(req, res, o.guavaRoot, rest === "" || rest === "/" ? "/index.html" : rest, GUAVA_CSP, false);
+}
+
+async function serveFolder(req: IncomingMessage, res: ServerResponse, folder: string, want: string, csp: string, spa: boolean): Promise<boolean> {
+  if (req.method !== "GET" && req.method !== "HEAD") return false;
+  const root = resolve(folder);
+  let file: string;
+  try {
+    file = resolve(join(root, decodeURIComponent(want)));
+  } catch {
+    return false;
+  }
   if (!file.startsWith(root + sep)) return false;
   let body: Buffer;
   try {
     body = await readFile(file);
   } catch {
-    if (extname(want)) return false;
-    body = await readFile(join(root, "index.html")); // client-side routes
+    if (!spa || extname(want)) return false;
+    file = join(root, "index.html");
+    body = await readFile(file); // client-side routes
   }
   res.writeHead(200, {
     "content-type": TYPES[extname(file)] ?? "application/octet-stream",
     "cache-control": "no-cache",
     "x-content-type-options": "nosniff",
-    "content-security-policy": "default-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co",
+    "content-security-policy": csp,
   });
   res.end(req.method === "HEAD" ? undefined : body);
   return true;

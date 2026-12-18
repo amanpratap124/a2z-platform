@@ -82,7 +82,13 @@ describe.skipIf(!hasDb)("Document Hub API (web app and desktop apps)", () => {
     expect(pdf.bytes!.byteLength).toBeGreaterThan(500);
 
     const saved = await call(`/v1/revisions/${a101.revision_id}/markups`, tokenA, { body: { source: "guava", markups: [{ kind: "cloud", layer: "Review", text: "Verify filler" }] } });
-    expect(saved.json.saved).toHaveLength(1);
+    expect(saved.json.saved).toMatchObject([{ index: 0, version: 1 }]);
+
+    // Guava PDF finds each page's sheet revision from the stored file version.
+    const pages = await call(`/v1/files/${a101.file_id}/versions/1/pages`, tokenA);
+    expect(pages.json).toMatchObject({ file: { name: "CD Set.pdf", version: 1 }, project: { id: pid, code: created.json.code } });
+    expect(pages.json.pages.map((p: { page: number; number: string }) => [p.page, p.number])).toEqual([[0, "A-101"], [1, "A-201"]]);
+    expect((await call(`/v1/files/${a101.file_id}/versions/9/pages`, tokenA)).status).toBe(404);
     const listed = await call(`/v1/revisions/${a101.revision_id}/markups`, tokenA);
     expect(listed.json.markups).toMatchObject([{ kind: "cloud", layer: "Review", text: "Verify filler", source: "guava", author: "estimator@acme.example", version: 1 }]);
 

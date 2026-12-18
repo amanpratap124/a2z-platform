@@ -278,7 +278,8 @@ export async function listMarkups(tx: Tx, revisionId: string, f: { layers?: stri
 }
 
 export interface SaveMarkupsResult {
-  saved: { id: string; version: number }[];
+  /** `index` is the record's place in the list that was sent, so callers can match ids back. */
+  saved: { index: number; id: string; version: number }[];
   /** Records refused: unknown id, stale version, too big or missing kind. Never silently dropped. */
   skipped: { index: number; reason: string }[];
 }
@@ -309,7 +310,7 @@ export async function saveMarkups(
           returning id, version`,
         [id, p.revisionId, data, m.kind, layer ?? null, version ?? null],
       );
-      if (rows[0]) { out.saved.push(rows[0]); continue; }
+      if (rows[0]) { out.saved.push({ index, ...rows[0] }); continue; }
       const { rows: exists } = await tx.query("select 1 from core.markups where id = $1 and sheet_revision_id = $2", [id, p.revisionId]);
       if (exists.length) { out.skipped.push({ index, reason: "changed by someone else, or deleted; reload and try again" }); continue; }
     }
@@ -318,7 +319,7 @@ export async function saveMarkups(
        values ($1, $2, $3, $4, $5, $6, $7) returning id, version`,
       [p.companyId, p.revisionId, p.source, layer ?? "", m.kind, data, (author as string | undefined) ?? p.author ?? ""],
     );
-    out.saved.push(rows[0]!);
+    out.saved.push({ index, ...rows[0]! });
   }
   return out;
 }

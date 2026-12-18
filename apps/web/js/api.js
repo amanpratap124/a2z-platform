@@ -57,6 +57,28 @@ export const api = {
   setStage: (revisionId, to) => request(`/v1/revisions/${revisionId}/stage`, { body: { to } }),
 };
 
+let configOnce = null;
+/** The server's public settings, read once. */
+export const publicConfig = () => (configOnce ||= api.config().catch(() => ({})));
+
+// Guava PDF windows this page opened. Each asks for the sign-in with a postMessage; only those
+// windows, on this same address, get an answer.
+const guavaWindows = new Set();
+window.addEventListener("message", (e) => {
+  if (e.origin !== location.origin || !guavaWindows.has(e.source)) return;
+  const d = e.data || {};
+  if (d.type !== "a2z-hello" || typeof d.nonce !== "string") return;
+  e.source.postMessage({ type: "a2z-token", nonce: d.nonce, token: session.get()?.access_token || "" }, location.origin);
+});
+
+/** Open one page of a stored PDF in Guava PDF (served by this server at /guava/). */
+export function openInGuava(fileId, version, page) {
+  const q = new URLSearchParams({ a2z_file: fileId, a2z_v: String(version), a2z_page: String(page || 0) });
+  const w = window.open(`/guava/index.html?${q}`, `guava-${fileId}-${version}`);
+  if (w) guavaWindows.add(w);
+  return w;
+}
+
 /** Supabase Auth over its REST API (email + password), so the app needs no SDK. */
 export async function supabaseSignIn(cfg, email, password) {
   const r = await fetch(`${cfg.supabase_url.replace(/\/+$/, "")}/auth/v1/token?grant_type=password`, {
