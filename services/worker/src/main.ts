@@ -1,6 +1,8 @@
 import { NangoTokenProvider } from "@a2z/connectors";
-import { consumeOnce, createPool, registerSubscriptions, relayOnce } from "@a2z/core-sdk";
+import { blobStoreFromEnv, consumeOnce, createPool, registerSubscriptions, relayOnce } from "@a2z/core-sdk";
 import { buildConsumers } from "./consumers.js";
+import { PlanHubSite } from "./planhub_site.js";
+import { runPlanRoomFetchOnce, type PlanRoomDeps } from "./planroom.js";
 
 /**
  * Long-running worker: relays the outbox and runs every consumer in a loop.
@@ -10,6 +12,10 @@ const db = createPool();
 const consumers = buildConsumers({ tokens: new NangoTokenProvider(process.env.NANGO_SECRET_KEY ?? "") });
 const idleMs = Number(process.env.WORKER_IDLE_MS ?? 500);
 let stopping = false;
+// Plan-room downloads (PlanHub) run only when the server has the key that unlocks stored logins.
+const planRooms: PlanRoomDeps | null = process.env.PLAN_ROOM_SECRET_KEY
+  ? { sites: [new PlanHubSite()], store: blobStoreFromEnv(), secretKey: process.env.PLAN_ROOM_SECRET_KEY }
+  : null;
 
 process.on("SIGTERM", () => (stopping = true));
 process.on("SIGINT", () => (stopping = true));
@@ -26,6 +32,7 @@ while (!stopping) {
       work += r.done + r.retried + r.dead;
       if (r.retried || r.dead) console.warn(`${c.subscriber}: ${r.retried} will retry, ${r.dead} dead-lettered`);
     }
+    if (planRooms && (await runPlanRoomFetchOnce(db, planRooms))) work++;
   } catch (err) {
     console.error("worker loop error", err);
   }

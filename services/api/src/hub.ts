@@ -24,6 +24,7 @@ import {
   type MarkupSource,
   type Tx,
 } from "@a2z/core-sdk";
+import { encryptSecret, planRoomOf } from "@a2z/connectors";
 import { ingestPdf } from "@a2z/worker/ingest";
 import { HttpError, readBytes, readJson, send, sendBytes } from "./http.js";
 
@@ -44,6 +45,8 @@ export interface HubOptions {
   /** Folder of Guava PDF's web build, served at /guava/ so it can open hub sheets on this address. */
   guavaRoot?: string;
   maxUploadBytes?: number;
+  /** PLAN_ROOM_SECRET_KEY (32 bytes, base64): encrypts plan-room passwords. Without it plan rooms are off. */
+  planRoomKey?: string;
 }
 
 type Caller =
@@ -89,6 +92,18 @@ const id = (s: string | undefined, what: string) => {
   if (!s || !UUID_RE.test(s)) throw new HttpError(404, "not_found", `No such ${what}`);
   return s;
 };
+
+/** The company a request acts for: an API key's own, or the user's (company_id when they have several). */
+async function companyFor(tx: Tx, c: Caller, requested?: string): Promise<string> {
+  if (c.kind === "key") return c.companyId;
+  const { rows } = await tx.query<{ company_id: string }>("select company_id from core.memberships where user_id = $1", [c.userId]);
+  if (requested) {
+    if (!rows.some((r) => r.company_id === requested)) throw new HttpError(403, "forbidden", "You are not a member of that company");
+    return requested;
+  }
+  if (rows.length !== 1) throw new HttpError(400, "invalid_request", "company_id: choose which company");
+  return rows[0]!.company_id;
+}
 
 async function companyOf(tx: Tx, table: "projects" | "sheet_revisions", rowId: string, what: string): Promise<string> {
   const { rows } = await tx.query<{ company_id: string }>(`select company_id from core.${table} where id = $1`, [rowId]);
@@ -226,6 +241,83 @@ export async function hubRoutes(db: Db, o: HubOptions, req: IncomingMessage, res
       file_id: out.fileId, version: out.version, pages: out.pages,
       added: out.added.map((a) => a.number), revised: out.revised.map((r) => ({ number: r.number, markups_to_check: r.markupsCarried })),
     });
+    return true;
+  }
+
+  // ---------------------------------------------------------------- plan rooms (PlanHub)
+  if (path === "/v1/plan-rooms" && M === "GET") {
+    const c = await caller(db, o, req);
+    const rows = await run(db, c, "documents:read", async (tx) =>
+      (await tx.query(
+        `select company_id, provider, username, updated_at, last_ok_at, last_error from core.plan_room_logins order by provider`,
+      )).rows,
+    );
+    send(res, 200, { enabled: Boolean(o.planRoomKey), logins: rows });
+    return true;
+  }
+
+  if ((m = /^\/v1\/plan-rooms\/([a-z]+)\/login$/.exec(path)) && (M === "PUT" || M === "DELETE")) {
+    const c = await caller(db, o, req);
+    const provider = parse(z.enum(["planhub"]), m[1]);
+    if (M === "DELETE") {
+      const b = parse(z.object({ company_id: z.string().uuid().optional() }), await readJson(req).catch(() => ({})));
+      await run(db, c, "documents:write", async (tx) => {
+        const companyId = await companyFor(tx, c, b.company_id);
+        await tx.query("delete from core.plan_room_logins where company_id = $1 and provider = $2", [companyId, provider]);
+      });
+      send(res, 200, { ok: true });
+      return true;
+    }
+    if (!o.planRoomKey) throw new HttpError(503, "not_configured", "Plan rooms are not set up on this server (PLAN_ROOM_SECRET_KEY)");
+    const b = parse(z.object({ company_id: z.string().uuid().optional(), username: z.string().trim().min(1).max(320), password: z.string().min(1).max(500) }), await readJson(req));
+    const secret = encryptSecret(b.password, o.planRoomKey);
+    await run(db, c, "documents:write", async (tx) => {
+      const companyId = await companyFor(tx, c, b.company_id);
+      // replace, not upsert: members may not read the secret column, which ON CONFLICT would need
+      await tx.query("delete from core.plan_room_logins where company_id = $1 and provider = $2", [companyId, provider]);
+      await tx.query(
+        "insert into core.plan_room_logins (company_id, provider, username, secret, created_by) values ($1, $2, $3, $4, $5)",
+        [companyId, provider, b.username, secret, c.kind === "user" ? c.userId : null],
+      );
+    });
+    send(res, 200, { ok: true, provider, username: b.username });
+    return true;
+  }
+
+  if ((m = /^\/v1\/projects\/([^/]+)\/plan-room-fetches$/.exec(path)) && (M === "GET" || M === "POST")) {
+    const c = await caller(db, o, req);
+    const pid = id(m[1], "project");
+    if (M === "GET") {
+      const rows = await run(db, c, "documents:read", async (tx) =>
+        (await tx.query(
+          `select id, provider, url, status, attempts, message, files, created_at, started_at, finished_at
+             from core.plan_room_fetches where project_id = $1 order by created_at desc limit 50`,
+          [pid],
+        )).rows,
+      );
+      send(res, 200, { fetches: rows });
+      return true;
+    }
+    const b = parse(z.object({ url: z.string().url().max(2000) }), await readJson(req));
+    const provider = planRoomOf(b.url);
+    if (!provider) throw new HttpError(400, "invalid_request", "url: not a PlanHub project link");
+    if (!o.planRoomKey) throw new HttpError(503, "not_configured", "Plan rooms are not set up on this server (PLAN_ROOM_SECRET_KEY)");
+    const out = await run(db, c, "documents:write", async (tx) => {
+      const companyId = await companyOf(tx, "projects", pid, "project");
+      const { rows: login } = await tx.query("select 1 from core.plan_room_logins where company_id = $1 and provider = $2", [companyId, provider]);
+      if (!login[0]) throw new HttpError(409, "no_login", "Sign in to PlanHub in Settings › Connectors first");
+      // the same link already waiting or running: don't queue it twice
+      const { rows: open } = await tx.query<{ id: string; status: string }>(
+        "select id, status from core.plan_room_fetches where project_id = $1 and url = $2 and status in ('pending', 'running') limit 1",
+        [pid, b.url],
+      );
+      if (open[0]) return open[0];
+      return (await tx.query<{ id: string; status: string }>(
+        `insert into core.plan_room_fetches (company_id, project_id, provider, url, requested_by) values ($1, $2, $3, $4, $5) returning id, status`,
+        [companyId, pid, provider, b.url, c.kind === "user" ? c.userId : null],
+      )).rows[0]!;
+    });
+    send(res, 202, { id: out.id, status: out.status, provider });
     return true;
   }
 
