@@ -40,7 +40,7 @@ async function route(db: Db, hub: HubOptions | undefined, req: IncomingMessage, 
     res.writeHead(204, {
       "access-control-allow-origin": "*",
       "access-control-allow-headers": "authorization, content-type, x-file-name",
-      "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+      "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS",
       "access-control-max-age": "600",
     });
     res.end();

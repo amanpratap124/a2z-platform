@@ -13,6 +13,8 @@ const server = createApiServer(db, {
   webRoot: process.env.WEB_ROOT ?? fileURLToPath(new URL("../../../apps/web", import.meta.url)),
   // Guava PDF's web build (a checkout of the guava-pdf repo), served at /guava/ when set
   guavaRoot: process.env.GUAVA_WEB_ROOT || undefined,
+  // encrypts plan-room (PlanHub) passwords; the worker holds the same key to use them
+  planRoomKey: process.env.PLAN_ROOM_SECRET_KEY || undefined,
 });
 server.listen(port, () => console.log(`A2Z API listening on http://localhost:${port}`));
 

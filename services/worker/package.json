@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/consumers.ts",
-    "./ingest": "./src/ingest.ts"
+    "./ingest": "./src/ingest.ts",
+    "./planroom": "./src/planroom.ts"
   },
   "scripts": {
     "start": "tsx src/main.ts",
@@ -16,6 +17,7 @@
     "@a2z/contracts": "workspace:*",
     "@a2z/core-sdk": "workspace:*",
     "@a2z/mod-erp": "workspace:*",
-    "pdfjs-dist": "6.5.438"
+    "pdfjs-dist": "6.5.438",
+    "playwright-core": "1.63.0"
   }
 }
